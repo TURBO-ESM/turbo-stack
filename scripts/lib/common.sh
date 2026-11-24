@@ -328,6 +328,10 @@ turbo_build_protomomxx() {
 #        on-PATH provides Layer 1 only (user sets it up)                 -> build from Layer 2
 # Layer 3 (FMS/TIM) is always built from submodule (no flavor packages it); Layer 4
 # (turbo-stack/MOM6/MARBL) is built in Stage 2 by build_turbo_stack.sh.
+# A flavor may also define turbo_flavor_default_build_dir, which prints the build
+# directory to use when --build_dir is not given (build_on_derecho.sh keeps one
+# per compiler and backend).  Without it, the build lands in build/default/ and
+# the deps in deps/default/.
 
 # Parse the flags common to every single-backend builder into TURBO_B_* globals.
 # --help/errors exit the calling builder (this runs during its execution).
