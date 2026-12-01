@@ -61,13 +61,20 @@ BUILD_DIR=$(realpath -m -- "$BUILD_DIR")
 
 turbo_validate_clean_paths "$BUILD_DIR" || exit 1
 # turbo_validate_clean_paths only catches a few literal broad paths (/, ~,
-# ..). The real danger here is the checkout itself or an ancestor of it --
-# e.g. --build_dir "$PWD" from inside the checkout, or --build_dir "$HOME" --
-# which --clean would then rm -rf.
-if [[ "$BUILD_DIR" == "$TURBO_STACK_ROOT" || "$TURBO_STACK_ROOT" == "$BUILD_DIR"/* ]]; then
-    echo "Error: --build_dir ($BUILD_DIR) is, or contains, the turbo-stack checkout ($TURBO_STACK_ROOT) -- refusing, since --clean would rm -rf it." >&2
-    exit 1
-fi
+# ..). The real danger is --build_dir being, or containing, a directory we'd
+# never want --clean to rm -rf: the checkout itself, or either dependency's
+# *source* tree -- which may be the in-tree submodule or, via AMREX_ROOT /
+# PROTOMOMXX_ROOT, an arbitrary out-of-tree dev checkout entirely outside
+# $TURBO_STACK_ROOT. Resolve both the same way build_dep (amrex) and this
+# script itself (protoMOMxx, below) do, and guard all three the same way.
+AMREX_SRC_RESOLVED=$(realpath -m -- "${AMREX_ROOT:-$TURBO_STACK_ROOT/submodules/amrex}")
+PROTOMOMXX_SRC_RESOLVED=$(realpath -m -- "${PROTOMOMXX_ROOT:-$TURBO_STACK_ROOT/submodules/protoMOMxx}")
+for protected in "$TURBO_STACK_ROOT" "$AMREX_SRC_RESOLVED" "$PROTOMOMXX_SRC_RESOLVED"; do
+    if [[ "$BUILD_DIR" == "$protected" || "$protected" == "$BUILD_DIR"/* ]]; then
+        echo "Error: --build_dir ($BUILD_DIR) is, or contains, '$protected' -- refusing, since --clean would rm -rf it." >&2
+        exit 1
+    fi
+done
 
 if [[ "$CLEAN" == true ]]; then
     echo "[gpu-smoketest] --clean: wiping $BUILD_DIR"
@@ -124,7 +131,7 @@ echo "[gpu-smoketest] Building protoMOMxx (CUDA backend, full solo driver)..."
 # TIM exists to point it at). So there is no "install" target to run here;
 # build the executable in place instead, the same way this was verified by
 # hand on Casper.
-PROTOMOMXX_SRC="${PROTOMOMXX_ROOT:-$TURBO_STACK_ROOT/submodules/protoMOMxx}"
+PROTOMOMXX_SRC="$PROTOMOMXX_SRC_RESOLVED"
 PROTOMOMXX_BUILD_DIR="$BUILD_DIR/protomomxx"
 cmake -S "$PROTOMOMXX_SRC" -B "$PROTOMOMXX_BUILD_DIR" \
     -DCMAKE_BUILD_TYPE=Release \
