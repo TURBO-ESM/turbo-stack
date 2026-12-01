@@ -54,6 +54,21 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# Resolve to an absolute path before anything else touches it: --clean below
+# does an rm -rf, and a relative BUILD_DIR would also silently break every
+# path derived from it once we `cd` into RUN_DIR to run the executable.
+BUILD_DIR=$(realpath -m -- "$BUILD_DIR")
+
+turbo_validate_clean_paths "$BUILD_DIR" || exit 1
+# turbo_validate_clean_paths only catches a few literal broad paths (/, ~,
+# ..). The real danger here is the checkout itself or an ancestor of it --
+# e.g. --build_dir "$PWD" from inside the checkout, or --build_dir "$HOME" --
+# which --clean would then rm -rf.
+if [[ "$BUILD_DIR" == "$TURBO_STACK_ROOT" || "$TURBO_STACK_ROOT" == "$BUILD_DIR"/* ]]; then
+    echo "Error: --build_dir ($BUILD_DIR) is, or contains, the turbo-stack checkout ($TURBO_STACK_ROOT) -- refusing, since --clean would rm -rf it." >&2
+    exit 1
+fi
+
 if [[ "$CLEAN" == true ]]; then
     echo "[gpu-smoketest] --clean: wiping $BUILD_DIR"
     rm -rf "$BUILD_DIR"
