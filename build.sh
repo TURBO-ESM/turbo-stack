@@ -250,7 +250,14 @@ fi
 MOM6_infra_files=${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/infra/${INFRA}}
 # MARBL is named from ROOTDIR, not as ../MARBL beside MOM_ROOT, so a MOM6_ROOT
 # outside submodules/ still finds it.
-MOM6_src_files="${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/drivers/solo_driver,pkg/CVMix-src/src/shared,pkg/GSW-Fortran/modules,config_src/external,src/{*,*/*}}/ ${ROOTDIR}/submodules/MARBL/src/"
+# ORDER MATTERS: MARBL's src must come BEFORE config_src/external. MOM6 ships
+# stubs of four MARBL modules in config_src/external/MARBL/ (marbl_constants_mod,
+# marbl_interface, marbl_interface_public_types, marbl_logging), and list_paths
+# keeps only the first file with a given basename. MARBL first means the real
+# modules are compiled and the stubs dropped; the other way round, the real
+# MARBL sources that have no stub (e.g. marbl_pft_mod) compile against the stubs
+# and fail ("Symbol 'c1' ... not found in module 'marbl_constants_mod'").
+MOM6_src_files="${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/drivers/solo_driver,pkg/CVMix-src/src/shared,pkg/GSW-Fortran/modules}/ ${ROOTDIR}/submodules/MARBL/src/ ${MOM_ROOT}/{config_src/external,src/{*,*/*}}/"
 
 # 0) Build AMReX if needed; also set -D_TIM for MOM6 build
 if [[ "${INFRA}" == "TIM" ]]; then
