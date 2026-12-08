@@ -338,7 +338,11 @@ fi
 
 # 1) Build Underlying Infrastructure Library
 if [[ "${INFRA}" == "TIM" ]]; then
-  INFRA_INCLUDE_FLAGS="${AMREX_INCLUDE_FLAGS} ${PIO_INCLUDE_FLAGS}"
+  # TIM's C++ includes headers in another directory by their path from tim/cpp
+  # (e.g. "core/tim_abort.hpp"), the include root its CMake build and install
+  # layout use. mkmf only emits -I for the directory holding each header
+  # (tim/cpp/core), which can't resolve those, so name the root explicitly.
+  INFRA_INCLUDE_FLAGS="${AMREX_INCLUDE_FLAGS} ${PIO_INCLUDE_FLAGS} -I${INFRA_ROOT}/tim/cpp"
   INFRA_LINKING_FLAGS="${AMREX_LINK_FLAGS} ${PIO_LINK_FLAGS}"
 
   # The MOM C++ kernels and the turbotmp_*_bridge functions MOM6 calls under
