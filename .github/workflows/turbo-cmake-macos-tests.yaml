@@ -6,7 +6,7 @@
 # the Layers 1 + 2 dependencies from spack/spack.yaml, then
 # test_turbo_stack_with_spack_env.sh builds both backends (FMS2, TIM) and runs the
 # pFUnit suite under ctest: the same builder, with the same --tests, that
-# cmake-build.yaml runs for each backend. MOM6 is the pinned submodule.
+# cmake-build.yaml runs for each backend. MOM6 is submodules/MOM6 (dev/turbo).
 #
 # Homebrew supplies only gfortran. Spack's macOS defaults take C/C++ from Apple
 # clang and Fortran from gcc, and turbo-stack's own build has to use the same

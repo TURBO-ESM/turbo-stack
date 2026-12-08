@@ -2,41 +2,46 @@
 # about. All the build logic lives once in cmake-build.yaml; this file only says
 # *which* MOM6 sources get tested.
 #
+# Both MOM6 branches TURBO uses are submodules of this repo, each pinned to a
+# commit and moved only by a reviewable pointer bump:
+#
+#     submodules/MOM6               branch = dev/turbo
+#     submodules/MOM6-turbo-debug   branch = dev/turbo-debug
+#
+# So every group below is deterministic: a push to MOM6 cannot redden a
+# turbo-stack PR, and the MOM6 commit each job builds is the one the PR records,
+# alongside the FMS/TIM/protoMOMxx pins it has to work with.
+#
 # Three calls, deliberately separate jobs rather than more matrix axes:
 #
-#     MOM6 pinned submodule ─┬── build+test (TIM, gcc-openmpi)
+#     MOM6 dev/turbo ────────┬── build+test (TIM, gcc-openmpi)
 #                            └── build+test (FMS2, gcc-openmpi)
 #
 #     MOM6 dev/turbo-debug ──┬── build+test (TIM, gcc-openmpi)
 #                            └── build+test (FMS2, gcc-openmpi)
 #
-#     MOM6 pinned, LLVM ─────┬── build+test (TIM, llvm-openmpi)
+#     MOM6 dev/turbo, LLVM ──┬── build+test (TIM, llvm-openmpi)
 #                            └── build+test (FMS2, llvm-openmpi)
 #
-# They mean different things -- one is a deterministic gate on the commit
-# turbo-stack pins, one tracks the tip of a branch in another repository that
-# moves independently of this one, and one tries a second compiler. Rendering
-# them as one matrix implies they are the same kind of check. As separate nodes
-# in the run graph, a red box names which MOM6 source or compiler broke, and any
-# group can later be given a different trigger or failure policy without
-# touching the others.
+# They mean different things -- two MOM6 branches with different code (only
+# dev/turbo-debug links the protoMOMxx bridge under TIM) and a second compiler.
+# As separate nodes in the run graph, a red box names which MOM6 source or
+# compiler broke, and any group can later be given a different trigger or failure
+# policy without touching the others.
 #
 # No edges between them: they share nothing, and none gates another.
 #
-# Reproducible locally without pushing a branch. The pinned group is just the
-# default; for dev/turbo-debug, either move the submodule onto the branch, or
-# point MOM6_ROOT at a separate clone; the LLVM group runs in its image:
+# Moving both pins to their branch tips (then commit the two pointers):
 #
-#     ./test_turbo_stack_with_spack_env.sh                 # the pinned group
+#     git submodule update --remote --recursive submodules/MOM6 submodules/MOM6-turbo-debug
 #
-#     git -C submodules/MOM6 checkout dev/turbo-debug      # simplest
-#     ./test_turbo_stack_with_spack_env.sh
-#     git -C submodules/MOM6 checkout -                    # put it back
+# Reproducible locally without pushing a branch. The dev/turbo group is the
+# default; for dev/turbo-debug, point MOM6_ROOT at its submodule; the LLVM group
+# runs in its image:
 #
-#     git clone --depth 1 -b dev/turbo-debug \
-#         https://github.com/TURBO-ESM/MOM6 /tmp/mom6-debug
-#     git -C /tmp/mom6-debug submodule update --init --recursive --depth 1
-#     MOM6_ROOT=/tmp/mom6-debug ./test_turbo_stack_with_spack_env.sh
+#     ./test_turbo_stack_with_spack_env.sh                 # the dev/turbo group
+#
+#     MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./test_turbo_stack_with_spack_env.sh
 #
 #     # The LLVM group. A named image is not refreshed, so pull it first, and give
 #     # it its own artifact dir: the driver's default is shared with its gcc runs,
@@ -64,40 +69,32 @@ permissions:
   packages: read
 
 jobs:
-  # The commit turbo-stack pins as a submodule. Deterministic: it only changes
-  # when someone moves the pointer in a reviewable commit.
+  # submodules/MOM6, which tracks MOM6's dev/turbo.
   pinned:
-    name: MOM6 pinned submodule
+    name: MOM6 dev/turbo
     uses: ./.github/workflows/cmake-build.yaml
     with:
-      mom6_ref: ""
-      mom6_label: pinned submodule
+      mom6_submodule: submodules/MOM6
+      mom6_label: dev/turbo
 
-  # The tip of MOM6's dev/turbo-debug, which is what issue #251 asked for: TURBO
-  # development happens on that branch, so the pFUnit suite has to run against it
-  # and not only against the pin.
-  #
-  # Blocking, deliberately. This couples turbo-stack's PR status to a branch in
-  # another repository -- a push to MOM6 can redden a turbo-stack PR that had
-  # nothing to do with it. Accepted for now: the two are co-developed by the same
-  # team and catching integration breakage immediately is worth more than an
-  # always-green gate. If that stops being true, give cmake-build.yaml an input
-  # that sets `continue-on-error` on its job and pass it only here, so the pinned
-  # job stays blocking. Not `continue-on-error` on this job: GitHub rejects it on
-  # a job that calls a reusable workflow.
+  # submodules/MOM6-turbo-debug, which tracks MOM6's dev/turbo-debug (issue
+  # #251): TURBO development happens on that branch, so the pFUnit suite has to
+  # run against it too. Pinned like dev/turbo, so it is blocking without coupling
+  # turbo-stack's PR status to pushes in another repository; integration breakage
+  # surfaces on the PR that bumps the pointer instead.
   turbo-debug:
     name: MOM6 dev/turbo-debug
     uses: ./.github/workflows/cmake-build.yaml
     with:
-      mom6_ref: dev/turbo-debug
+      mom6_submodule: submodules/MOM6-turbo-debug
       mom6_label: dev/turbo-debug
 
-  # The pinned commit again, built with LLVM (clang + flang) in the llvm-openmpi
-  # image. Blocking, like the gcc groups.
+  # dev/turbo again, built with LLVM (clang + flang) in the llvm-openmpi image.
+  # Blocking, like the gcc groups.
   llvm:
-    name: MOM6 pinned, LLVM
+    name: MOM6 dev/turbo, LLVM
     uses: ./.github/workflows/cmake-build.yaml
     with:
-      mom6_ref: ""
-      mom6_label: pinned submodule
+      mom6_submodule: submodules/MOM6
+      mom6_label: dev/turbo
       flavor: llvm-openmpi

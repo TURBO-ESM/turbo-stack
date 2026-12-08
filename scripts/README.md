@@ -173,7 +173,9 @@ MARBL, so here only the *source* can be swapped.
 
 - **MOM6** is read from `MOM6_ROOT`, the one source override the build cannot do
   without: CMake hard-errors when it is unset, so the build scripts default it to
-  `submodules/MOM6` for you. Point it elsewhere to build a fork or a branch.
+  `submodules/MOM6` (MOM6's `dev/turbo`) for you. Point it at
+  `submodules/MOM6-turbo-debug` to build `dev/turbo-debug`, or anywhere else to
+  build a fork or another branch.
 - **MARBL** comes from `submodules/MARBL` only — it has no `*_ROOT` override.
 - **turbo-stack** itself is whichever checkout you ran the scripts from, which is
   also where the pFUnit suite in [`tests/`](../tests/) lives. The suite is opt-in, so
@@ -578,41 +580,60 @@ What gets *reported* differs between the two entry points:
   resolved by CMake rather than `build_dep`, and is only mentioned when you have
   *not* overridden it (`[common] MOM6_ROOT unset -> defaulting to submodule:`).
 
-### Building a MOM6 branch you don't have checked out
+### The two MOM6 submodules: `dev/turbo` and `dev/turbo-debug`
 
-`MOM6_ROOT` needs a tree you already have. To build MOM6's `dev/turbo-debug`
-development branch instead of the pinned commit, there are two ways and neither
-needs a flag:
+TURBO works on two MOM6 branches, and turbo-stack carries both as submodules,
+each pinned to a commit like every other dependency:
 
-**Move the submodule onto the branch.** Simplest, and `MOM6_ROOT` stays unset:
+| Submodule | Tracks (`branch =` in `.gitmodules`) | Used |
+|---|---|---|
+| `submodules/MOM6` | `dev/turbo` | by default, when `MOM6_ROOT` is unset |
+| `submodules/MOM6-turbo-debug` | `dev/turbo-debug` | when `MOM6_ROOT` points at it |
+
+To build `dev/turbo-debug`, point `MOM6_ROOT` at its submodule; no flag needed:
 
 ```bash
-git -C submodules/MOM6 checkout dev/turbo-debug
-./test_turbo_stack_with_spack_env.sh
-git -C submodules/MOM6 checkout -          # put it back when done
+MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./test_turbo_stack_with_spack_env.sh
+MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug scripts/build_with_container.sh --infra TIM --tests
+MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./build.sh --infra TIM ...   # the legacy lane too
 ```
 
-**Or point `MOM6_ROOT` at a separate clone.** Leaves the submodule alone, so an
-interrupted run cannot strand it on another ref:
+Both trees come with `git submodule update --init --recursive`, which also
+initializes each one's own submodules (`pkg/CVMix-src`, `pkg/GSW-Fortran`) --
+MOM6's top-level `CMakeLists.txt` hard-fails without them.
+
+**Why two pinned submodules rather than a branch fetched at CI time.** Both
+branches have to build against the *same* FMS, TIM and protoMOMxx pins. When CI
+fetched the tip of `dev/turbo-debug`, what it built drifted away from what
+turbo-stack recorded as supported: a push to MOM6 could redden a turbo-stack PR
+that had nothing to do with it, and nothing in the repo said which MOM6 commit a
+green run had used. With both pinned, every MOM6 commit CI builds is one this
+repo records, and moving it is a reviewable commit whose PR runs the whole
+matrix.
+
+**Moving both to their branch tips.** Since each submodule names its branch,
+one command does both; then commit the two pointers together:
+
+```bash
+git submodule update --remote --recursive submodules/MOM6 submodules/MOM6-turbo-debug
+git add submodules/MOM6 submodules/MOM6-turbo-debug
+```
+
+**Building something else.** For a fork, or a branch with no submodule, point
+`MOM6_ROOT` at your own clone:
 
 ```bash
 git clone --depth 1 --recurse-submodules --shallow-submodules \
-    -b dev/turbo-debug https://github.com/TURBO-ESM/MOM6 /tmp/mom6-debug
-MOM6_ROOT=/tmp/mom6-debug ./test_turbo_stack_with_spack_env.sh
+    -b <branch> https://github.com/TURBO-ESM/MOM6 /tmp/mom6-branch
+MOM6_ROOT=/tmp/mom6-branch ./test_turbo_stack_with_spack_env.sh
 ```
 
-MOM6's own submodules (`pkg/CVMix-src`, `pkg/GSW-Fortran`) must be initialized
-either way -- its top-level `CMakeLists.txt` hard-fails without them.
-`--shallow-submodules` is what carries `--depth 1` down into them; with
-`--recurse-submodules` alone they are cloned at full depth.
+`--shallow-submodules` is what carries `--depth 1` down into MOM6's own
+submodules; with `--recurse-submodules` alone they are cloned at full depth.
 
-CI does the second of these, but through `actions/checkout` (`submodules:
-recursive`, `fetch-depth: 1`) rather than the commands above -- no workflow
-shells out to `git clone`, so there is no copy of this recipe to keep in sync.
-The `MOM6 dev/turbo-debug` group checks the branch out into a sibling directory
-and points `MOM6_ROOT` there, so the build scripts see nothing unusual. The
-testing matrix then reports MOM6 as an override at the real SHA, so a log says
-exactly which commit was tested.
+CI uses the submodules, never a fetched branch: `cmake-build.yaml` takes a
+`mom6_submodule` input and points `MOM6_ROOT` at it, so the build scripts see
+nothing unusual. The job summary records the submodule path and its SHA.
 
 ---
 
@@ -705,17 +726,17 @@ plumbing:
 
 | Gate | Mechanism | Effect |
 |---|---|---|
-| **Branch** | the CMake block exists only on `dev/turbo-debug` | the pinned `dev/turbo` cells have no such block; nothing to switch off |
+| **Branch** | the CMake block exists only on `dev/turbo-debug` | the `dev/turbo` cells have no such block; nothing to switch off |
 | **Backend** | `if(MOM6_INFRA STREQUAL "TIM")` in `src/CMakeLists.txt`, which runs `find_package(protoMOMxx REQUIRED COMPONENTS MOM_BRIDGE)` | FMS2 stays compiled out — it cannot provide `turbotmp_*_bridge` |
 
 So the six CI cells resolve themselves:
 
 | MOM6 source | backend | `_TIM` | links `protoMOMxx::mom_bridge` |
 |---|---|---|---|
-| pinned (`dev/turbo`), gcc and LLVM | FMS2 | no | no |
-| pinned (`dev/turbo`), gcc and LLVM | TIM | no | no |
-| `dev/turbo-debug` | FMS2 | no | no |
-| `dev/turbo-debug` | TIM | **yes** | **yes** |
+| `submodules/MOM6` (`dev/turbo`), gcc and LLVM | FMS2 | no | no |
+| `submodules/MOM6` (`dev/turbo`), gcc and LLVM | TIM | no | no |
+| `submodules/MOM6-turbo-debug` (`dev/turbo-debug`) | FMS2 | no | no |
+| `submodules/MOM6-turbo-debug` (`dev/turbo-debug`) | TIM | **yes** | **yes** |
 
 **Why protoMOMxx is built for every TIM build.** Because Stage 1 cannot know whether
 the bridge is needed. Only the MOM6 source knows whether it carries the

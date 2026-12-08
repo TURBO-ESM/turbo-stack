@@ -8,7 +8,8 @@
 #
 # Runs `./test_turbo_stack_with_container.sh` with no flags and no env, so the
 # driver's own defaults are part of what is tested. Narrow on purpose: pinned
-# submodules only (MOM6's tip is the sibling lane's question), and rootful docker
+# submodules only (submodules/MOM6, dev/turbo; dev/turbo-debug is the sibling
+# lane's question), and rootful docker
 # only -- hosted runners take the --user path, the rootless path is hand-verified on
 # podman 4.9.3. A red box here means the scripts broke and nothing else.
 #

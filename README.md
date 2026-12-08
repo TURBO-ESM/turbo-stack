@@ -223,9 +223,11 @@ CI covers both build systems in separate lanes:
 | CMake on macOS | `turbo-cmake-macos-tests.yaml` | `./test_turbo_stack_with_spack_env.sh` on GitHub's Apple Silicon runners (macOS 15 and 26), with a Spack environment built on the runner and cached |
 | legacy | `build-tests.yaml`, `build-tests-iturbo.yaml`, `unit-tests.yaml`, `matrix-compiler-smoketest.yaml`, `code-coverage-reports.yaml` | `./build.sh` in the NCAR CISL dev containers |
 
-The CMake lane runs the pinned MOM6 submodule and the tip of MOM6's
-`dev/turbo-debug` branch, each against both backends, plus two cells that
-build the pinned MOM6 with LLVM. Refreshing the CI images
+The CMake lane runs both MOM6 submodules -- `submodules/MOM6` (MOM6's
+`dev/turbo`) and `submodules/MOM6-turbo-debug` (`dev/turbo-debug`) -- each
+against both backends, plus two cells that build `dev/turbo` with LLVM. Both
+are pinned commits, so CI builds only MOM6 commits this repo records; see
+[`scripts/README.md`](scripts/README.md#the-two-mom6-submodules-devturbo-and-devturbo-debug). Refreshing the CI images
 after a `spack/spack.yaml` change is a manual step — see
 [`docker/README.md`](docker/README.md). When a script it uses changes,
 `container-driver-scripts.yaml` also runs `./test_turbo_stack_with_container.sh`

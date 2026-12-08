@@ -1,6 +1,7 @@
 [submodule "src/MOM6"]
 	path = submodules/MOM6
 	url = https://github.com/TURBO-ESM/MOM6.git
+	branch = dev/turbo
 [submodule "src/FMS"]
 	path = submodules/infra/FMS2
 	url = https://github.com/TURBO-ESM/FMS
@@ -22,3 +23,7 @@
 [submodule "submodules/protoMOMxx"]
 	path = submodules/protoMOMxx
 	url = https://github.com/TURBO-ESM/protoMOMxx.git
+[submodule "submodules/MOM6-turbo-debug"]
+	path = submodules/MOM6-turbo-debug
+	url = https://github.com/TURBO-ESM/MOM6.git
+	branch = dev/turbo-debug

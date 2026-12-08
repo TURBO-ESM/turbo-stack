@@ -4,7 +4,10 @@
 ROOTDIR=$(pwd -P)
 MKMF_ROOT=${ROOTDIR}/build-utils/mkmf
 TEMPLATE_DIR=${ROOTDIR}/build-utils/makefile-templates
-MOM_ROOT=${ROOTDIR}/submodules/MOM6
+# MOM6 source: $MOM6_ROOT if set (as in the CMake scripts), else the dev/turbo
+# submodule. submodules/MOM6-turbo-debug holds dev/turbo-debug:
+#   MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./build.sh ...
+MOM_ROOT=${MOM6_ROOT:-${ROOTDIR}/submodules/MOM6}
 AMREX_ROOT=${ROOTDIR}/submodules/amrex
 INFRA_ROOT=${ROOTDIR}/submodules/infra/TIM
 PROTOMOM_KERNELS_ROOT=${ROOTDIR}/submodules/protoMOMxx/src/mom_kernels
@@ -245,7 +248,9 @@ if [ "$MACHINE" == "ncar" ]; then
 fi
 
 MOM6_infra_files=${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/infra/${INFRA}}
-MOM6_src_files=${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/drivers/solo_driver,pkg/CVMix-src/src/shared,pkg/GSW-Fortran/modules,../MARBL/src,config_src/external,src/{*,*/*}}/
+# MARBL is named from ROOTDIR, not as ../MARBL beside MOM_ROOT, so a MOM6_ROOT
+# outside submodules/ still finds it.
+MOM6_src_files="${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/drivers/solo_driver,pkg/CVMix-src/src/shared,pkg/GSW-Fortran/modules,config_src/external,src/{*,*/*}}/ ${ROOTDIR}/submodules/MARBL/src/"
 
 # 0) Build AMReX if needed; also set -D_TIM for MOM6 build
 if [[ "${INFRA}" == "TIM" ]]; then
