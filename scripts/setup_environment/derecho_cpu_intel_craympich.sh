@@ -8,7 +8,7 @@
 #
 # Usage:  source scripts/setup_environment/derecho_cpu_intel_craympich.sh
 
-# --- Toolchain (Stage 1 env setup; Tier 1) -----------------------------
+# --- Toolchain (Stage 1 env setup; Layer 1) -----------------------------
 # The same modules as build.sh's intel case.
 module --force purge
 module load ncarenv/25.10
