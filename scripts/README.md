@@ -173,8 +173,8 @@ MARBL, so here only the *source* can be swapped.
 
 - **MOM6** is read from `MOM6_ROOT`, the one source override the build cannot do
   without: CMake hard-errors when it is unset, so the build scripts default it to
-  `submodules/MOM6` (MOM6's `dev/turbo`) for you. Point it at
-  `submodules/MOM6-turbo-debug` to build `dev/turbo-debug`, or anywhere else to
+  `submodules/MOM6` (MOM6's `dev/turbo-debug`) for you. Point it at
+  `submodules/MOM6-classic` to build `dev/turbo`, or anywhere else to
   build a fork or another branch.
 - **MARBL** comes from `submodules/MARBL` only — it has no `*_ROOT` override.
 - **turbo-stack** itself is whichever checkout you ran the scripts from, which is
@@ -587,15 +587,15 @@ each pinned to a commit like every other dependency:
 
 | Submodule | Tracks (`branch =` in `.gitmodules`) | Used |
 |---|---|---|
-| `submodules/MOM6` | `dev/turbo` | by default, when `MOM6_ROOT` is unset |
-| `submodules/MOM6-turbo-debug` | `dev/turbo-debug` | when `MOM6_ROOT` points at it |
+| `submodules/MOM6` | `dev/turbo-debug` | by default, when `MOM6_ROOT` is unset |
+| `submodules/MOM6-classic` | `dev/turbo` | when `MOM6_ROOT` points at it |
 
-To build `dev/turbo-debug`, point `MOM6_ROOT` at its submodule; no flag needed:
+To build `dev/turbo`, point `MOM6_ROOT` at its submodule; no flag needed:
 
 ```bash
-MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./test_turbo_stack_with_spack_env.sh
-MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug scripts/build_with_container.sh --infra TIM --tests
-MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./build.sh --infra TIM ...   # the legacy lane too
+MOM6_ROOT=$PWD/submodules/MOM6-classic ./test_turbo_stack_with_spack_env.sh
+MOM6_ROOT=$PWD/submodules/MOM6-classic scripts/build_with_container.sh --infra TIM --tests
+MOM6_ROOT=$PWD/submodules/MOM6-classic ./build.sh --infra TIM ...   # the legacy lane too
 ```
 
 Both trees come with `git submodule update --init --recursive`, which also
@@ -615,8 +615,8 @@ matrix.
 one command does both; then commit the two pointers together:
 
 ```bash
-git submodule update --remote --recursive submodules/MOM6 submodules/MOM6-turbo-debug
-git add submodules/MOM6 submodules/MOM6-turbo-debug
+git submodule update --remote --recursive submodules/MOM6 submodules/MOM6-classic
+git add submodules/MOM6 submodules/MOM6-classic
 ```
 
 **Building something else.** For a fork, or a branch with no submodule, point
@@ -733,10 +733,10 @@ So the six CI cells resolve themselves:
 
 | MOM6 source | backend | `_TIM` | links `protoMOMxx::mom_bridge` |
 |---|---|---|---|
-| `submodules/MOM6` (`dev/turbo`), gcc and LLVM | FMS2 | no | no |
-| `submodules/MOM6` (`dev/turbo`), gcc and LLVM | TIM | no | no |
-| `submodules/MOM6-turbo-debug` (`dev/turbo-debug`) | FMS2 | no | no |
-| `submodules/MOM6-turbo-debug` (`dev/turbo-debug`) | TIM | **yes** | **yes** |
+| `submodules/MOM6-classic` (`dev/turbo`), gcc and LLVM | FMS2 | no | no |
+| `submodules/MOM6-classic` (`dev/turbo`), gcc and LLVM | TIM | no | no |
+| `submodules/MOM6` (`dev/turbo-debug`) | FMS2 | no | no |
+| `submodules/MOM6` (`dev/turbo-debug`) | TIM | **yes** | **yes** |
 
 **Why protoMOMxx is built for every TIM build.** Because Stage 1 cannot know whether
 the bridge is needed. Only the MOM6 source knows whether it carries the

@@ -224,7 +224,7 @@ CI covers both build systems in separate lanes:
 | legacy | `build-tests.yaml`, `build-tests-iturbo.yaml`, `unit-tests.yaml`, `matrix-compiler-smoketest.yaml`, `code-coverage-reports.yaml` | `./build.sh` in the NCAR CISL dev containers |
 
 The CMake lane runs both MOM6 submodules -- `submodules/MOM6` (MOM6's
-`dev/turbo`) and `submodules/MOM6-turbo-debug` (`dev/turbo-debug`) -- each
+`dev/turbo-debug`) and `submodules/MOM6-classic` (`dev/turbo`) -- each
 against both backends, plus two cells that build `dev/turbo` with LLVM. Both
 are pinned commits, so CI builds only MOM6 commits this repo records; see
 [`scripts/README.md`](scripts/README.md#the-two-mom6-submodules-devturbo-and-devturbo-debug). Refreshing the CI images

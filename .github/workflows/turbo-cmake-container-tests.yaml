@@ -5,8 +5,8 @@
 # Both MOM6 branches TURBO uses are submodules of this repo, each pinned to a
 # commit and moved only by a reviewable pointer bump:
 #
-#     submodules/MOM6               branch = dev/turbo
-#     submodules/MOM6-turbo-debug   branch = dev/turbo-debug
+#     submodules/MOM6           branch = dev/turbo-debug
+#     submodules/MOM6-classic   branch = dev/turbo
 #
 # So every group below is deterministic: a push to MOM6 cannot redden a
 # turbo-stack PR, and the MOM6 commit each job builds is the one the PR records,
@@ -33,21 +33,22 @@
 #
 # Moving both pins to their branch tips (then commit the two pointers):
 #
-#     git submodule update --remote --recursive submodules/MOM6 submodules/MOM6-turbo-debug
+#     git submodule update --remote --recursive submodules/MOM6 submodules/MOM6-classic
 #
-# Reproducible locally without pushing a branch. The dev/turbo group is the
-# default; for dev/turbo-debug, point MOM6_ROOT at its submodule; the LLVM group
-# runs in its image:
+# Reproducible locally without pushing a branch. The dev/turbo-debug group is the
+# default; for dev/turbo, point MOM6_ROOT at its submodule; the LLVM group
+# runs in its image (with MOM6_ROOT pointed at the dev/turbo submodule):
 #
-#     ./test_turbo_stack_with_spack_env.sh                 # the dev/turbo group
+#     ./test_turbo_stack_with_spack_env.sh                 # the dev/turbo-debug group
 #
-#     MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./test_turbo_stack_with_spack_env.sh
+#     MOM6_ROOT=$PWD/submodules/MOM6-classic ./test_turbo_stack_with_spack_env.sh
 #
 #     # The LLVM group. A named image is not refreshed, so pull it first, and give
 #     # it its own artifact dir: the driver's default is shared with its gcc runs,
 #     # and a run in another image rebuilds it from scratch.
 #     img=ghcr.io/turbo-esm/turbo-stack/turbo-ci:llvm-openmpi
 #     docker pull --platform linux/amd64 "$img"
+#     MOM6_ROOT=$PWD/submodules/MOM6-classic \
 #     TURBO_CI_IMAGE=$img TURBO_BUILD_SYSTEM_TEST_DIR=/tmp/turbo-llvm \
 #         ./test_turbo_stack_with_container.sh
 name: turbo-stack CMake build (container)
@@ -69,24 +70,24 @@ permissions:
   packages: read
 
 jobs:
-  # submodules/MOM6, which tracks MOM6's dev/turbo.
+  # submodules/MOM6-classic, which tracks MOM6's dev/turbo.
   pinned:
     name: MOM6 dev/turbo
     uses: ./.github/workflows/cmake-build.yaml
     with:
-      mom6_submodule: submodules/MOM6
+      mom6_submodule: submodules/MOM6-classic
       mom6_label: dev/turbo
 
-  # submodules/MOM6-turbo-debug, which tracks MOM6's dev/turbo-debug (issue
-  # #251): TURBO development happens on that branch, so the pFUnit suite has to
-  # run against it too. Pinned like dev/turbo, so it is blocking without coupling
+  # submodules/MOM6, which tracks MOM6's dev/turbo-debug (issue #251): TURBO
+  # development happens on that branch, so the pFUnit suite has to run against
+  # it too. Pinned like dev/turbo, so it is blocking without coupling
   # turbo-stack's PR status to pushes in another repository; integration breakage
   # surfaces on the PR that bumps the pointer instead.
   turbo-debug:
     name: MOM6 dev/turbo-debug
     uses: ./.github/workflows/cmake-build.yaml
     with:
-      mom6_submodule: submodules/MOM6-turbo-debug
+      mom6_submodule: submodules/MOM6
       mom6_label: dev/turbo-debug
 
   # dev/turbo again, built with LLVM (clang + flang) in the llvm-openmpi image.
@@ -95,6 +96,6 @@ jobs:
     name: MOM6 dev/turbo, LLVM
     uses: ./.github/workflows/cmake-build.yaml
     with:
-      mom6_submodule: submodules/MOM6
+      mom6_submodule: submodules/MOM6-classic
       mom6_label: dev/turbo
       flavor: llvm-openmpi

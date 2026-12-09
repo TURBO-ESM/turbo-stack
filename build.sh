@@ -4,9 +4,9 @@
 ROOTDIR=$(pwd -P)
 MKMF_ROOT=${ROOTDIR}/build-utils/mkmf
 TEMPLATE_DIR=${ROOTDIR}/build-utils/makefile-templates
-# MOM6 source: $MOM6_ROOT if set (as in the CMake scripts), else the dev/turbo
-# submodule. submodules/MOM6-turbo-debug holds dev/turbo-debug:
-#   MOM6_ROOT=$PWD/submodules/MOM6-turbo-debug ./build.sh ...
+# MOM6 source: $MOM6_ROOT if set (as in the CMake scripts), else the dev/turbo-debug
+# submodule. submodules/MOM6-classic holds dev/turbo:
+#   MOM6_ROOT=$PWD/submodules/MOM6-classic ./build.sh ...
 MOM_ROOT=${MOM6_ROOT:-${ROOTDIR}/submodules/MOM6}
 AMREX_ROOT=${ROOTDIR}/submodules/amrex
 INFRA_ROOT=${ROOTDIR}/submodules/infra/TIM

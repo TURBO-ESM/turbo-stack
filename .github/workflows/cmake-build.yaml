@@ -20,8 +20,8 @@ on:
       mom6_submodule:
         description: >-
           Which MOM6 submodule to build, as a path relative to the repo root:
-          submodules/MOM6 (dev/turbo) or submodules/MOM6-turbo-debug
-          (dev/turbo-debug). Both are pinned commits in this repo, so every
+          submodules/MOM6 (dev/turbo-debug) or submodules/MOM6-classic
+          (dev/turbo). Both are pinned commits in this repo, so every
           call is deterministic.
         required: false
         default: "submodules/MOM6"
@@ -29,7 +29,7 @@ on:
       mom6_label:
         description: Human-readable name for the MOM6 source, used in job names.
         required: false
-        default: "dev/turbo"
+        default: "dev/turbo-debug"
         type: string
       flavor:
         description: >-
@@ -136,8 +136,8 @@ jobs:
 
       # Selecting the MOM6 source is orchestration, so it happens here rather than
       # inside the build scripts, which know only MOM6_ROOT. Both MOM6 branches
-      # are submodules of this repo (submodules/MOM6 tracks dev/turbo,
-      # submodules/MOM6-turbo-debug tracks dev/turbo-debug), so the recursive
+      # are submodules of this repo (submodules/MOM6 tracks dev/turbo-debug,
+      # submodules/MOM6-classic tracks dev/turbo), so the recursive
       # checkout above already fetched both, nested pkg/* included. Nothing is
       # fetched from a moving branch tip: what CI builds is what the commit pins.
       #

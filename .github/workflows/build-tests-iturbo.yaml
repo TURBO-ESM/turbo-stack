@@ -37,13 +37,13 @@ jobs:
           submodules: 'recursive'
           fetch-depth: 0
 
-      # dev/turbo-debug is its own submodule (submodules/MOM6-turbo-debug), pinned
+      # dev/turbo-debug is the default MOM6 submodule (submodules/MOM6), pinned
       # like every other dependency; build.sh builds whatever MOM6_ROOT names.
-      - name: Select MOM6 dev/turbo-debug (submodules/MOM6-turbo-debug)
+      - name: Select MOM6 dev/turbo-debug (submodules/MOM6)
         run: |
-          echo "MOM6_ROOT=$GITHUB_WORKSPACE/submodules/MOM6-turbo-debug" >> "$GITHUB_ENV"
+          echo "MOM6_ROOT=$GITHUB_WORKSPACE/submodules/MOM6" >> "$GITHUB_ENV"
           echo "Pinned dev/turbo-debug commit:"
-          git -C submodules/MOM6-turbo-debug log -1 --decorate
+          git -C submodules/MOM6 log -1 --decorate
 
       - name: Interrogate Runtime Environment
         run: |
