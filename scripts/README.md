@@ -261,10 +261,11 @@ build artifact is written into `$TURBO_STACK_ROOT` — only a Derecho batch job'
 PBS log, when you submit from there (see below).
 
 The container driver defaults `$TURBO_BUILD_SYSTEM_TEST_DIR` elsewhere, to
-`${TMPDIR:-/tmp}/turbo_ci_container_test/<checkout>-<hash>`, keyed on the
-checkout's full path. A CMake build directory remembers the compiler and the
-source tree it was configured with, so container and host builds, and builds of
-different checkouts, each get their own.
+`${TMPDIR:-/tmp}/turbo_ci_container_test/<checkout>-<hash>-<flavor>`, keyed on the
+checkout's full path and the resolved image's flavor. A CMake build directory
+remembers the compiler and the source tree it was configured with, so container
+and host builds, builds of different checkouts, and builds of different flavors,
+each get their own.
 
 ### Submitting the Derecho driver as a batch job
 
@@ -400,6 +401,7 @@ turbo-stack, against the sources you point it at:
 scripts/build_with_container.sh --infra TIM --tests                     # pinned sources
 MOM6_ROOT=~/projects/MOM6 \
     scripts/build_with_container.sh --infra TIM --tests                 # your MOM6, as checked out
+scripts/build_with_container.sh --flavor llvm-openmpi --tests           # clang+flang, in build/llvm-openmpi
 scripts/build_with_container.sh --shell                                 # interactive shell, Spack env active
 ```
 
@@ -464,11 +466,15 @@ image's `/root`, so a small host directory is mounted as `HOME` to hold it
 (`TURBO_CI_HOME`, default `${XDG_CACHE_HOME:-~/.cache}/turbo-ci-home`); the first
 run fills it, later runs start instantly. Without `--build_dir` the artifacts land
 where the other builders put them, inside the checkout (see
-[Where the build lands](#where-the-build-lands)). Each build dir records the image
-that built it. The next run cleans it first when the image has changed (the
-default tag refreshed, or `--image` names another) or when it holds artifacts with
-no record (a host builder's, say), since `build_dep` would otherwise reuse deps
-built with a different compiler. See `--help` and
+[Where the build lands](#where-the-build-lands)) — `build/default` for the
+default flavor (`gcc-openmpi`), so CI's layout and existing trees are unchanged,
+and `build/<flavor>` for any other flavor picked with `--flavor` /
+`TURBO_CI_FLAVOR`, so switching flavors does not keep rebuilding the last one's.
+Each build dir records the image that built it. The next run cleans it first when
+the image has changed (the default tag refreshed, `--flavor` names another, or
+`--image` names another) or when it holds artifacts with no record (a host
+builder's, say), since `build_dep` would otherwise reuse deps built with a
+different compiler. See `--help` and
 [`docker/README.md`](../docker/README.md).
 
 ### Explicit, iterative (any flavor)
@@ -844,7 +850,10 @@ Optional, for testing against local dev trees (see
 For the container scripts (see
 [In a container](#in-a-container-a-ready-made-environment)):
 
-- `TURBO_CI_IMAGE` — the image to run (default: the tag CI consumes). Naming one
+- `TURBO_CI_FLAVOR` — the `turbo-ci` image flavor to run (`<compiler>-<mpi>`, e.g.
+  `llvm-openmpi`; default: `gcc-openmpi`), same as `--flavor`. Mutually exclusive
+  with `TURBO_CI_IMAGE`.
+- `TURBO_CI_IMAGE` — the image to run (default: the flavor tag above). Naming one
   also turns off the refresh the default image gets on every run.
 - `TURBO_CONTAINER_ENGINE` — the container CLI (default: `docker`).
 - `TURBO_CI_HOME` — host directory mounted as the container's `HOME`, which keeps

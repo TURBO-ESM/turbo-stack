@@ -200,6 +200,7 @@ already initialized (the container fetches nothing):
 scripts/build_with_container.sh --infra TIM --tests    # one backend, pinned sources
 MOM6_ROOT=~/projects/MOM6 \
     scripts/build_with_container.sh --infra TIM --tests  # build your MOM6, as checked out
+scripts/build_with_container.sh --flavor llvm-openmpi --tests  # clang+flang, in its own build dir
 ./test_turbo_stack_with_container.sh              # both backends, matrix + verdict
 ./test_turbo_stack_with_container.sh --only TIM   # one backend
 scripts/build_with_container.sh --shell                # interactive shell, Spack env active
@@ -215,20 +216,33 @@ forwarded: this image supplies pFUnit and AMReX from its Spack env, so an overri
 would have no effect.
 
 They handle both caveats below: artifacts are written as your uid rather than
-root's, and the PRRTE oversubscribe policy is set. Where they land differs by script:
-`test_turbo_stack_with_container.sh` uses `$TMPDIR/turbo_ci_container_test/<checkout>-<hash>`
-(outside your clone, keyed on its full path so no two checkouts collide), while
-`scripts/build_with_container.sh` alone defaults to `$TURBO_STACK_ROOT/build/default`
-— CI's layout, *inside* the checkout — unless you pass `--build_dir`.
+root's, and the PRRTE oversubscribe policy is set. Both also key their default
+build directory to the image **flavor** (`<compiler>-<mpi>`, e.g. `gcc-openmpi` or
+`llvm-openmpi`), picked with `--flavor` / `TURBO_CI_FLAVOR` (default
+`gcc-openmpi`): a build directory keeps the deps + CMake cache of whichever image
+configured it, and `build_dep`'s "already installed" check cannot see the
+compiler, so one shared between flavors would be rebuilt from scratch every time
+you switched. Where they land differs by script:
+`test_turbo_stack_with_container.sh` uses
+`$TMPDIR/turbo_ci_container_test/<checkout>-<hash>-<flavor>`
+(outside your clone, keyed on its full path and flavor so no two checkouts, or
+flavors of the same checkout, collide), while `scripts/build_with_container.sh`
+alone defaults to `$TURBO_STACK_ROOT/build/default` for the default flavor — CI's
+layout, *inside* the checkout, unchanged for existing local trees — and
+`$TURBO_STACK_ROOT/build/<flavor>` for any other flavor, unless you pass
+`--build_dir`, which always wins.
 They also mirror the workflow's two guardrails: refuse an image with no prebaked
 `turbo_stack` env (which would otherwise silently start a ~1 h source build), and
 warn when the image's baked `spack.yaml` lags the checkout. `--help` on either
-covers the rest. `scripts/build_with_container.sh` takes `--image` to pin an image
-(which also stops the default refresh), `--pull` / `--no-pull` to force it either
-way, and `--build_dir`. The driver takes none of these: it reads the image from
-`TURBO_CI_IMAGE` (naming one stops the refresh there too) and the artifact root
-from `TURBO_BUILD_SYSTEM_TEST_DIR`. It resolves the image once and builds both
-backends in it, so a tag pushed mid-run cannot split them; the matrix shows which.
+covers the rest. `scripts/build_with_container.sh` takes `--flavor` to pick a
+flavor's mutable tag (refreshed every run, like the default), `--image` to pin an
+image instead (which stops the default refresh; mutually exclusive with
+`--flavor`), `--pull` / `--no-pull` to force the refresh either way, and
+`--build_dir`. The driver takes none of these directly: it reads the flavor /
+image from `TURBO_CI_FLAVOR` / `TURBO_CI_IMAGE` (naming either stops the refresh
+there too) and the artifact root from `TURBO_BUILD_SYSTEM_TEST_DIR`. It resolves
+the image once and builds both backends in it, so a tag pushed mid-run cannot
+split them; the matrix shows which.
 
 Artifacts outlive the container, so after a failure
 `scripts/build_with_container.sh --shell` drops you back in and
