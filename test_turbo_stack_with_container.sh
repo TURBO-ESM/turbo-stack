@@ -82,12 +82,15 @@ _runner="$TURBO_STACK_ROOT/scripts/build_with_container.sh"
 # runs would build the two in different images.  Instead the wrapper resolves the
 # image once, after the preflight the first backend's run would do, and every run gets
 # its ID through TURBO_CI_IMAGE, which a run uses as-is.  The matrix names it.  This
-# also picks up TURBO_CI_FLAVOR / TURBO_CI_IMAGE from the environment, inherited into
-# the wrapper's own process same as any other exported variable.
+# also picks up TURBO_CI_FLAVOR / TURBO_CI_IMAGE from the environment for that first
+# resolve, then unsets TURBO_CI_FLAVOR: left set, every later backend's run would
+# inherit both it and the newly-exported TURBO_CI_IMAGE and fail the wrapper's
+# mutual-exclusivity check.
 _first=FMS2
 [[ "$TURBO_RUN_FMS2" == true ]] || _first=TIM
 _resolved=$(bash "$_runner" --infra "$_first" --resolve-image) || exit 1
 read -r _image_id _image <<<"$_resolved"
+unset TURBO_CI_FLAVOR
 export TURBO_CI_IMAGE="$_image_id"
 _image_id=${_image_id#sha256:}   # docker prints the prefix, podman does not
 TURBO_MATRIX_IMAGE="${_image_id:0:12}  ($_image)"
