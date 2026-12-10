@@ -175,8 +175,11 @@ turbo_resolve_stack_root
 # from-scratch rebuild the stale-image check below would otherwise trigger on
 # every run.  The default flavor keeps the plain build/default layout untouched
 # (an explicit --build_dir always wins, same as every other builder) -- that is
-# what CI and existing local trees already use.
-if [[ -z "$TURBO_B_BUILD_DIR" && "$_flavor" != "$_default_flavor" ]]; then
+# what CI and existing local trees already use.  Skipped for --resolve-image: that
+# call never builds anything, so this would just mkdir a throwaway directory in the
+# checkout (failing outright on a read-only one) for a path the caller discards --
+# the real backend runs get their own --build_dir separately.
+if [[ "$_resolve" != true && -z "$TURBO_B_BUILD_DIR" && "$_flavor" != "$_default_flavor" ]]; then
     TURBO_B_BUILD_DIR="$TURBO_STACK_ROOT/build/$_flavor"
 fi
 

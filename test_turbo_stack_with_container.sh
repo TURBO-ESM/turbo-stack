@@ -110,8 +110,18 @@ TURBO_MATRIX_IMAGE="${_image_id:0:12}  ($_image)"
 # last.  Unlike the single-backend wrapper's own default, which stays build/default
 # for the default flavor (CI's layout), this always includes it: nothing outside
 # this driver depends on the literal path.
+#
+# A standard turbo-ci tag is readable on its own (e.g. llvm-openmpi); any other
+# image reference is keyed on the full reference instead, since its tag alone
+# does not disambiguate -- two unrelated images named e.g. local-gcc:latest and
+# local-llvm:latest would otherwise share a directory and silently reuse (or
+# stale-image-wipe) each other's artifacts.
 _ckt=$(printf '%s' "$TURBO_STACK_ROOT" | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-8)
-_flavor="${_image##*:}"
+if [[ "$_image" == ghcr.io/turbo-esm/turbo-stack/turbo-ci:* ]]; then
+    _flavor="${_image##*:}"
+else
+    _flavor=$(printf '%s' "$_image" | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-8)
+fi
 : "${TURBO_BUILD_SYSTEM_TEST_DIR:=${TMPDIR:-/tmp}/turbo_ci_container_test/$(basename -- "$TURBO_STACK_ROOT")-$_ckt-$_flavor}"
 export TURBO_BUILD_SYSTEM_TEST_DIR
 echo "[ci-container] artifacts under $TURBO_BUILD_SYSTEM_TEST_DIR"
