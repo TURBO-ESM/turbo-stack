@@ -121,23 +121,30 @@ export FMS_ROOT=$HOME/projects/FMS
 ./test_turbo_stack_with_spack_env.sh    # matrix shows each component as (override) vs (submodule)
 ```
 
-### Building a MOM6 branch instead of the pinned commit
+### The two MOM6 submodules (`dev/turbo` and `dev/turbo-debug`)
 
-Two ways, neither needing a flag. Move the submodule onto the branch and leave
-`MOM6_ROOT` unset:
+Both MOM6 branches TURBO uses are submodules, each pinned to a commit and naming
+its branch in `.gitmodules`:
+
+| Submodule | Branch | Selected by |
+|---|---|---|
+| `submodules/MOM6` | `dev/turbo-debug` | default (`MOM6_ROOT` unset) |
+| `submodules/MOM6-classic` | `dev/turbo` | `MOM6_ROOT=$PWD/submodules/MOM6-classic` |
 
 ```bash
-git -C submodules/MOM6 checkout dev/turbo-debug
-./test_turbo_stack_with_spack_env.sh
-git -C submodules/MOM6 checkout -
+MOM6_ROOT=$PWD/submodules/MOM6-classic ./test_turbo_stack_with_spack_env.sh
+git submodule update --remote --recursive submodules/MOM6 submodules/MOM6-classic   # move both to their tips, then commit both pointers
 ```
 
-Or clone it elsewhere and point `MOM6_ROOT` there, which leaves the submodule
-untouched. MOM6's own submodules must be initialized either way.
-
-CI does the latter — `actions/checkout` puts the branch in a sibling directory
-and sets `MOM6_ROOT`. There is no turbo-stack-specific machinery for this: the
-build scripts only ever know about `MOM6_ROOT`.
+**Don't reintroduce a CI checkout of a MOM6 branch tip.** That is what this
+replaced: CI built whatever `dev/turbo-debug` was at run time, so it drifted from
+the FMS/TIM/protoMOMxx pins turbo-stack records and pushes to MOM6 reddened
+unrelated PRs. Now every MOM6 commit CI builds is pinned here, and moving one is a
+reviewable commit. The build scripts still only know `MOM6_ROOT`; `cmake-build.yaml`
+takes a `mom6_submodule` input and sets it, and the legacy `build.sh` honors
+`MOM6_ROOT` too (`build-tests.yaml` uses that to build `dev/turbo` from `submodules/MOM6-classic`). For a fork or a branch with
+no submodule, point `MOM6_ROOT` at your own clone (MOM6's nested submodules must be
+initialized).
 
 ### The MOM6 ↔ protoMOMxx AMReX bridge
 
@@ -211,7 +218,7 @@ src/amrex_mini_app/ (C++ / CMake — separate build)
 
 | Path | Purpose |
 |------|---------|
-| `submodules/` | All external dependencies (MOM6, FMS, MARBL, amrex, TIM, protoMOMxx, pFUnit, CESM_share) |
+| `submodules/` | All external dependencies (MOM6 = `dev/turbo-debug`, MOM6-classic = `dev/turbo`, FMS, MARBL, amrex, TIM, protoMOMxx, pFUnit, CESM_share) |
 | `build-utils/makefile-templates/` | Legacy compiler × machine makefile fragments (mkmf era — being retired) |
 | `build-utils/mkmf/` | Legacy GFDL makefile generator (being retired in favour of CMake) |
 | `tests/` | Fortran unit tests (pFUnit, MPI-aware via `@test(npes=[1,2,4])`) |
@@ -251,9 +258,9 @@ call fans out over the infra backends (TIM, FMS2).
 
 | Group | MOM6 source | Character |
 |---|---|---|
-| `MOM6 pinned` | the submodule commit | deterministic gate (gcc) |
-| `MOM6 dev/turbo-debug` | tip of that branch, via `MOM6_ROOT` | tracks a moving external branch (gcc) |
-| `MOM6 pinned, LLVM` | the submodule commit, in the `llvm-openmpi` image | deterministic gate (LLVM: clang + flang) |
+| `MOM6 dev/turbo` | `submodules/MOM6-classic`, via `MOM6_ROOT` | pinned gate (gcc) |
+| `MOM6 dev/turbo-debug` | `submodules/MOM6` | pinned gate (gcc) |
+| `MOM6 dev/turbo, LLVM` | `submodules/MOM6-classic`, in the `llvm-openmpi` image | pinned gate (LLVM: clang + flang) |
 
 Separate jobs rather than matrix axes because they mean different things: a red
 box then names which MOM6 source or compiler broke, and any group can be given a

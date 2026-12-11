@@ -4,7 +4,10 @@
 ROOTDIR=$(pwd -P)
 MKMF_ROOT=${ROOTDIR}/build-utils/mkmf
 TEMPLATE_DIR=${ROOTDIR}/build-utils/makefile-templates
-MOM_ROOT=${ROOTDIR}/submodules/MOM6
+# MOM6 source: $MOM6_ROOT if set (as in the CMake scripts), else the dev/turbo-debug
+# submodule. submodules/MOM6-classic holds dev/turbo:
+#   MOM6_ROOT=$PWD/submodules/MOM6-classic ./build.sh ...
+MOM_ROOT=${MOM6_ROOT:-${ROOTDIR}/submodules/MOM6}
 AMREX_ROOT=${ROOTDIR}/submodules/amrex
 INFRA_ROOT=${ROOTDIR}/submodules/infra/TIM
 PROTOMOM_KERNELS_ROOT=${ROOTDIR}/submodules/protoMOMxx/src/mom_kernels
@@ -245,7 +248,16 @@ if [ "$MACHINE" == "ncar" ]; then
 fi
 
 MOM6_infra_files=${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/infra/${INFRA}}
-MOM6_src_files=${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/drivers/solo_driver,pkg/CVMix-src/src/shared,pkg/GSW-Fortran/modules,../MARBL/src,config_src/external,src/{*,*/*}}/
+# MARBL is named from ROOTDIR, not as ../MARBL beside MOM_ROOT, so a MOM6_ROOT
+# outside submodules/ still finds it.
+# ORDER MATTERS: MARBL's src must come BEFORE config_src/external. MOM6 ships
+# stubs of four MARBL modules in config_src/external/MARBL/ (marbl_constants_mod,
+# marbl_interface, marbl_interface_public_types, marbl_logging), and list_paths
+# keeps only the first file with a given basename. MARBL first means the real
+# modules are compiled and the stubs dropped; the other way round, the real
+# MARBL sources that have no stub (e.g. marbl_pft_mod) compile against the stubs
+# and fail ("Symbol 'c1' ... not found in module 'marbl_constants_mod'").
+MOM6_src_files="${MOM_ROOT}/{config_src/memory/${MEMORY_MODE},config_src/drivers/solo_driver,pkg/CVMix-src/src/shared,pkg/GSW-Fortran/modules}/ ${ROOTDIR}/submodules/MARBL/src/ ${MOM_ROOT}/{config_src/external,src/{*,*/*}}/"
 
 # 0) Build AMReX if needed; also set -D_TIM for MOM6 build
 if [[ "${INFRA}" == "TIM" ]]; then
@@ -333,7 +345,11 @@ fi
 
 # 1) Build Underlying Infrastructure Library
 if [[ "${INFRA}" == "TIM" ]]; then
-  INFRA_INCLUDE_FLAGS="${AMREX_INCLUDE_FLAGS} ${PIO_INCLUDE_FLAGS}"
+  # TIM's C++ includes headers in another directory by their path from tim/cpp
+  # (e.g. "core/tim_abort.hpp"), the include root its CMake build and install
+  # layout use. mkmf only emits -I for the directory holding each header
+  # (tim/cpp/core), which can't resolve those, so name the root explicitly.
+  INFRA_INCLUDE_FLAGS="${AMREX_INCLUDE_FLAGS} ${PIO_INCLUDE_FLAGS} -I${INFRA_ROOT}/tim/cpp"
   INFRA_LINKING_FLAGS="${AMREX_LINK_FLAGS} ${PIO_LINK_FLAGS}"
 
   # The MOM C++ kernels and the turbotmp_*_bridge functions MOM6 calls under
