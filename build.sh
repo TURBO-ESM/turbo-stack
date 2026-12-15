@@ -7,7 +7,13 @@ TEMPLATE_DIR=${ROOTDIR}/build-utils/makefile-templates
 # MOM6 source: $MOM6_ROOT if set (as in the CMake scripts), else the dev/turbo-debug
 # submodule. submodules/MOM6-classic holds dev/turbo:
 #   MOM6_ROOT=$PWD/submodules/MOM6-classic ./build.sh ...
-MOM_ROOT=${MOM6_ROOT:-${ROOTDIR}/submodules/MOM6}
+# Made absolute here: the build cds into $BLD_PATH subdirectories before mkmf
+# expands MOM_ROOT, so a relative MOM6_ROOT would no longer resolve.
+if [[ -n "${MOM6_ROOT:-}" ]]; then
+  MOM_ROOT=$(cd "${MOM6_ROOT}" && pwd -P) || { echo "MOM6_ROOT='${MOM6_ROOT}' is not a directory" >&2; exit 1; }
+else
+  MOM_ROOT=${ROOTDIR}/submodules/MOM6
+fi
 AMREX_ROOT=${ROOTDIR}/submodules/amrex
 INFRA_ROOT=${ROOTDIR}/submodules/infra/TIM
 PROTOMOM_KERNELS_ROOT=${ROOTDIR}/submodules/protoMOMxx/src/mom_kernels

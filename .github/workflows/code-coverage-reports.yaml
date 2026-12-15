@@ -26,6 +26,14 @@ jobs:
           submodules: 'recursive'
           fetch-depth: 0
 
+      # build.sh defaults to submodules/MOM6 (dev/turbo-debug); this job has
+      # always built dev/turbo, so select the pinned submodules/MOM6-classic.
+      - name: Select MOM6 dev/turbo (submodules/MOM6-classic)
+        run: |
+          echo "MOM6_ROOT=$GITHUB_WORKSPACE/submodules/MOM6-classic" >> "$GITHUB_ENV"
+          echo "Pinned dev/turbo commit:"
+          git -C submodules/MOM6-classic log -1 --decorate
+
       - name: Build MOM6 with coverage instrumentation
         run: |
           ./build.sh --machine container --compiler gcc --codecov

@@ -71,7 +71,7 @@ permissions:
 
 jobs:
   # submodules/MOM6-classic, which tracks MOM6's dev/turbo.
-  pinned:
+  classic:
     name: MOM6 dev/turbo
     uses: ./.github/workflows/cmake-build.yaml
     with:

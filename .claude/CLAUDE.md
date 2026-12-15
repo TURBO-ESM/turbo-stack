@@ -142,7 +142,7 @@ the FMS/TIM/protoMOMxx pins turbo-stack records and pushes to MOM6 reddened
 unrelated PRs. Now every MOM6 commit CI builds is pinned here, and moving one is a
 reviewable commit. The build scripts still only know `MOM6_ROOT`; `cmake-build.yaml`
 takes a `mom6_submodule` input and sets it, and the legacy `build.sh` honors
-`MOM6_ROOT` too (`build-tests.yaml` uses that to build `dev/turbo` from `submodules/MOM6-classic`). For a fork or a branch with
+`MOM6_ROOT` too (`build-tests.yaml`, `unit-tests.yaml`, `matrix-compiler-smoketest.yaml` and `code-coverage-reports.yaml` use that to build `dev/turbo` from `submodules/MOM6-classic`; `build-tests-iturbo.yaml` builds the default `submodules/MOM6`). For a fork or a branch with
 no submodule, point `MOM6_ROOT` at your own clone (MOM6's nested submodules must be
 initialized).
 
