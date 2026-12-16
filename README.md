@@ -158,7 +158,11 @@ Add `--tests` to any of the build commands above to also build the
 [`examples/`](examples/) holds ready-to-run standalone MOM6 configurations
 (`double_gyre`, `benchmark`, CESM grids, …). Run the executable from inside the
 example directory so it picks up that experiment's `MOM_input`, `input.nml` and
-`diag_table`:
+`diag_table`. The path below is for `build_with_spack_env.sh`,
+`build_with_system_toolchain.sh` or `build_with_container.sh`, which build at
+`build/default/` unless told otherwise; on Derecho, use
+`build/<compiler>-<infra>/` instead (`build/gnu-TIM/` for the quick-start
+command above):
 
 ```bash
 cd examples/double_gyre/
@@ -174,8 +178,12 @@ mpirun ../../build/default/mom6_build/config_src/drivers/solo_driver/MOM6
 
 Example job submission scripts are provided in all of the example directories.
 Make sure to adjust the project code. Each `job-derecho.sh` runs the
-`build_on_derecho.sh` build named by the `COMPILER` and `INFRA` set at its top,
-`build/<compiler>-<infra>/`; point it elsewhere for a build of your own.
+`build_on_derecho.sh` build named by the `COMPILER` and `INFRA` set at its top
+(`intel` and `FMS2` by default, not the quick-start command's `gnu`/`TIM`), at
+`build/<compiler>-<infra>/`. Build with `scripts/build_on_derecho.sh --compiler
+intel --infra FMS2` to match the example scripts as shipped, or edit
+`COMPILER`/`INFRA` at the top of the job script to match whatever you already
+built.
 
 Once the run is complete, the model output files will be in the example
 directory. To *archive* them:
