@@ -47,20 +47,20 @@ function(add_mom_test TEST_FILE)
         MAX_PES 4
     )
 
-    # Drive the test exe link via g++ rather than gfortran. The test
-    # sources are Fortran, so CMake would otherwise pick LINKER_LANGUAGE
-    # Fortran -- but gfortran does not auto-link the full C++ runtime
-    # (libstdc++, libgcc_s, libgcc) that AMReX needs when MOM6_INFRA=TIM
-    # is pulled in transitively through TURBO::infra_r8. g++ drives the
-    # link in both FMS2 and TIM configurations; CMake still appends
-    # -lgfortran/-lquadmath because Fortran objects contribute to the
-    # target.
+    # Drive the test exe link via the C++ compiler rather than the Fortran
+    # one. The test sources are Fortran, so CMake would otherwise pick
+    # LINKER_LANGUAGE Fortran -- but the Fortran driver does not auto-link
+    # the full C++ runtime (libstdc++, libgcc_s, libgcc, or the Intel
+    # equivalents) that AMReX needs when MOM6_INFRA=TIM is pulled in
+    # transitively through TURBO::infra_r8. The C++ driver links in both
+    # FMS2 and TIM configurations; CMake still appends -lgfortran/
+    # -lquadmath because Fortran objects contribute to the target.
     #
-    # Intel Fortran is the exception: an ifx or ifort main program gets `main`
-    # from Intel's for_main.o, which only the Intel Fortran driver links, so a
+    # Intel is the exception: an ifx or ifort main program gets `main` from
+    # Intel's for_main.o, which only the Intel Fortran driver links, so a
     # C++ linker fails with "undefined reference to `main'". The Fortran
-    # compiler links instead, and -cxxlib has it add the C++ runtime that g++
-    # would have.
+    # compiler links instead, and -cxxlib has it add the C++ runtime that
+    # the C++ driver would have.
     if(CMAKE_Fortran_COMPILER_ID MATCHES "IntelLLVM|Intel")
         set_property(TARGET ${TEST_TARGET} PROPERTY LINKER_LANGUAGE Fortran)
         target_link_options(${TEST_TARGET} PRIVATE -cxxlib)
