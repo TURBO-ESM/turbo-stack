@@ -19,6 +19,19 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
         -ffp-contract=off
     )
 
+    # Release at -O2, as the legacy mkmf template (ncar-gnu.mk) builds, instead
+    # of CMake's GNU default of -O3. At -O3 gfortran vectorizes loops that call
+    # sin/exp/cos into glibc's libmvec (_ZGVbN2v_*), which rounds differently
+    # from the scalar libm that the TIM C++ kernels call, so MOM6's spoon
+    # topography and Coriolis parameter differ from protoMOMxx's in the last
+    # bits. A -fpre-include=/dev/null does not prevent it: the gfortran driver
+    # adds its own pre-include of math-vector-fortran.h. A normal variable,
+    # so it shadows the cache default; skipped for coverage, whose -O0 below
+    # is a cache entry this would otherwise hide.
+    if(NOT TURBO_CODECOV)
+        set(CMAKE_Fortran_FLAGS_RELEASE "-O2 -DNDEBUG")
+    endif()
+
 elseif(CMAKE_Fortran_COMPILER_ID MATCHES "IntelLLVM|Intel")
     set(_turbo_fortran_flags
         -r8
