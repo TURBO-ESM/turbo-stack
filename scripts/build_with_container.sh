@@ -38,18 +38,22 @@
 # and only agree by accident.
 #
 # Each build dir also records the image that built it (deps/.turbo-ci-image).  When
-# the image changes -- the default tag refreshes, or --image names another -- the next
-# run cleans first, as --from-scratch does: the old deps and CMake cache point at the old
-# image's compiler and Spack stack.
+# the image changes -- the default tag refreshes, --flavor names another, or --image
+# names another -- the next run cleans first, as --from-scratch does: the old deps
+# and CMake cache point at the old image's compiler and Spack stack.  A build dir is
+# also keyed to its flavor by default (below), so routinely switching flavors does
+# not force that rebuild on every run either.
 #
 # Options:
 #   --infra FMS2|TIM    Infrastructure backend (default: TIM).  One per run.
 #   --tests             Also build + run the pFUnit unit tests (default: off, as in
 #                       every other builder).  CI always passes this.
-#   --build_dir DIR     Build directory (default: $TURBO_STACK_ROOT/build/default,
-#                       i.e. what CI uses).  Deps land in $DIR/deps/.  A path outside
-#                       the checkout is mounted in as well -- prefer one, so the
-#                       container never writes into your clone.
+#   --build_dir DIR     Build directory (default: $TURBO_STACK_ROOT/build/default for
+#                       the default flavor, i.e. what CI uses; build/<flavor> for any
+#                       other flavor, so switching flavors does not rebuild the last
+#                       one's).  Deps land in $DIR/deps/.  A path outside the checkout
+#                       is mounted in as well -- prefer one, so the container never
+#                       writes into your clone.
 #   --debug             Build with CMAKE_BUILD_TYPE=Debug (passed through)
 #   --from-scratch      Delete the build's dependencies and turbo-stack build, then
 #                       build everything again (passed through).  Implied when the
@@ -57,7 +61,12 @@
 #   --ninja             Use the Ninja generator (passed through)
 #   --parallel N, -j N  Parallel build jobs, exported as CMAKE_BUILD_PARALLEL_LEVEL
 #                       (CI sets 4).  Default: nproc.
-#   --image REF         Container image (default: the tag CI consumes, below).
+#   --flavor NAME       turbo-ci image flavor (<compiler>-<mpi>, e.g. llvm-openmpi;
+#                       default: gcc-openmpi) -- shorthand for
+#                       --image ghcr.io/turbo-esm/turbo-stack/turbo-ci:NAME.  A flavor
+#                       tag is MUTABLE and refreshed every run, like the default
+#                       image; mutually exclusive with --image, which pins instead.
+#   --image REF         Container image (default: the flavor tag above).
 #                       `gcc-openmpi` is MUTABLE -- pin gcc-openmpi-<sha> to reproduce
 #                       a specific CI run.  Naming an image also turns the default
 #                       refresh off, so a pinned tag is used as-is.
@@ -78,7 +87,10 @@
 # Configuration (env vars):
 #   MOM6_ROOT / FMS_ROOT / TIM_ROOT / Build these trees instead of the submodules
 #   PROTOMOMXX_ROOT
-#   TURBO_CI_IMAGE                    Default image (overrides the built-in default)
+#   TURBO_CI_FLAVOR                   Default flavor (same as --flavor)
+#   TURBO_CI_IMAGE                    Default image (same as --image; overrides the
+#                                     built-in default; mutually exclusive with
+#                                     TURBO_CI_FLAVOR / --flavor)
 #   TURBO_CONTAINER_ENGINE            Container CLI (default: docker)
 #   TURBO_CI_HOME                     Host dir mounted as the container's HOME, to
 #                                     persist Spack's package cache across runs
@@ -91,6 +103,7 @@
 #     scripts/build_with_container.sh --infra TIM --tests           # your MOM6, as checked out
 #   scripts/build_with_container.sh --infra FMS2 --tests \
 #       --build_dir /tmp/turbo-ci/fms2                          # keep the clone clean
+#   scripts/build_with_container.sh --flavor llvm-openmpi --tests   # clang+flang, in build/llvm-openmpi
 #   scripts/build_with_container.sh --shell                         # poke around inside
 
 set -eo pipefail
@@ -102,20 +115,22 @@ source "$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
 # Must match `container.image` in .github/workflows/cmake-build.yaml at its
 # default `flavor` input (gcc-openmpi).
-_default_image="ghcr.io/turbo-esm/turbo-stack/turbo-ci:gcc-openmpi"
+_default_flavor="gcc-openmpi"
 
 # --- container-only options ----------------------------------------------------
 # Pre-strip them before the common parser sees them (the shared
 # turbo_parse_builder_args rejects unknown flags, by design -- same idiom as
 # --recreate-spack-env in build_with_spack_env.sh).
-_image="${TURBO_CI_IMAGE:-$_default_image}"
+_image="${TURBO_CI_IMAGE:-}"
+_flavor="${TURBO_CI_FLAVOR:-}"
 _engine="${TURBO_CONTAINER_ENGINE:-docker}"
 # Refresh the default image by default: `gcc-openmpi` is a mutable tag, so a
 # local copy goes stale silently and builds against an out-of-date dependency
 # stack (this cost a round of confusion when a cached image predated a spack.yaml
 # spec).  An image named explicitly is left alone -- naming one is how you ask
-# for a specific thing, including an older one.  `_pull` unset means "not asked
-# for either way", resolved after parsing.
+# for a specific thing, including an older one.  A flavor is left mutable, same as
+# the default: it is still a bare <compiler>-<mpi> tag, just not THE default one.
+# `_pull` unset means "not asked for either way", resolved after parsing.
 _pull=""
 [[ -n "${TURBO_CI_IMAGE:-}" ]] && _pull=false
 _shell=false
@@ -125,6 +140,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --image)         _turbo_opt_needs_value "$1" "$#" || exit 1; _image="$2"
                          [[ -z "$_pull" ]] && _pull=false; shift 2 ;;
+        --flavor)        _turbo_opt_needs_value "$1" "$#" || exit 1; _flavor="$2"; shift 2 ;;
         --pull)          _pull=true; shift ;;
         --no-pull)       _pull=false; shift ;;
         --shell)         _shell=true; shift ;;
@@ -133,6 +149,16 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 : "${_pull:=true}"   # no --pull/--no-pull and no named image: refresh
+
+# --flavor is shorthand for --image ghcr.io/turbo-esm/turbo-stack/turbo-ci:<flavor>;
+# combined with --image they could name two different images, so refuse rather than
+# pick one silently.
+if [[ -n "$_image" && -n "$_flavor" ]]; then
+    echo "Error: --image and --flavor (or \$TURBO_CI_IMAGE / \$TURBO_CI_FLAVOR) are mutually exclusive." >&2
+    exit 1
+fi
+_flavor="${_flavor:-$_default_flavor}"
+[[ -n "$_image" ]] || _image="ghcr.io/turbo-esm/turbo-stack/turbo-ci:$_flavor"
 
 # --resolve-image answers in one line on stdout, for the caller to capture, while
 # everything else this run prints (the pull's progress included) still reaches the
@@ -144,6 +170,18 @@ done
 # forwarded verbatim to the builder inside the container.
 turbo_parse_builder_args "${_args[@]}"
 turbo_resolve_stack_root
+
+# One build directory per flavor, so switching flavors does not force the
+# from-scratch rebuild the stale-image check below would otherwise trigger on
+# every run.  The default flavor keeps the plain build/default layout untouched
+# (an explicit --build_dir always wins, same as every other builder) -- that is
+# what CI and existing local trees already use.  Skipped for --resolve-image: that
+# call never builds anything, so this would just mkdir a throwaway directory in the
+# checkout (failing outright on a read-only one) for a path the caller discards --
+# the real backend runs get their own --build_dir separately.
+if [[ "$_resolve" != true && -z "$TURBO_B_BUILD_DIR" && "$_flavor" != "$_default_flavor" ]]; then
+    TURBO_B_BUILD_DIR="$TURBO_STACK_ROOT/build/$_flavor"
+fi
 
 command -v "$_engine" >/dev/null 2>&1 || {
     echo "Error: container engine '$_engine' is not on PATH." >&2
